@@ -3,9 +3,11 @@ package models
 import (
 	"fmt"
 	"log"
+	"net"
+	"net/url"
 	"os"
 
-	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -21,9 +23,20 @@ func ConnectDataBase() {
 	DbName := os.Getenv("DB_NAME")
 	DbPort := os.Getenv("DB_PORT")
 
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local", DbUser, DbPassword, DbHost, DbPort, DbName)
+	DbSSLMode := os.Getenv("DB_SSLMODE")
+	if DbSSLMode == "" {
+		DbSSLMode = "disable"
+	}
 
-	DB, err = gorm.Open(mysql.Open(dsn), &gorm.Config{})
+	dsn := (&url.URL{
+		Scheme:   "postgres",
+		User:     url.UserPassword(DbUser, DbPassword),
+		Host:     net.JoinHostPort(DbHost, DbPort),
+		Path:     DbName,
+		RawQuery: url.Values{"sslmode": {DbSSLMode}}.Encode(),
+	}).String()
+
+	DB, err = gorm.Open(postgres.Open(dsn), &gorm.Config{})
 
 	if err != nil {
 		fmt.Println("Cannot connect to database ", DbDriver)

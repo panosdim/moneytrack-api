@@ -19,7 +19,7 @@ func Years(c *gin.Context) {
 
 	var years []int16
 
-	if err := models.DB.Model(&models.Expense{}).Select("distinct YEAR(date) as years").Order("years desc").Where("user_id = ?", userId).Pluck("years", &years).Error; err != nil {
+	if err := models.DB.Model(&models.Expense{}).Select("distinct CAST(EXTRACT(YEAR FROM date) AS int) as years").Order("years desc").Where("user_id = ?", userId).Pluck("years", &years).Error; err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

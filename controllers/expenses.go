@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type GetExpenseInput struct {
@@ -115,7 +116,14 @@ func SaveExpense(c *gin.Context) {
 		Date:     models.Date(parsedDate),
 	}
 
-	if err := models.DB.Create(&newExpense).Error; err != nil {
+	err = models.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&newExpense).Error; err != nil {
+			return err
+		}
+		return tx.Model(&models.Category{}).Where("id = ?", newExpense.Category).
+			Update("count", gorm.Expr("count + 1")).Error
+	})
+	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
@@ -202,7 +210,22 @@ func UpdateExpense(c *gin.Context) {
 	}
 
 	if len(updates) > 0 {
-		if err := models.DB.Model(&expense).Updates(updates).Error; err != nil {
+		oldCategory := expense.Category
+		err := models.DB.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&expense).Updates(updates).Error; err != nil {
+				return err
+			}
+			if input.Category != 0 && input.Category != oldCategory {
+				if err := tx.Model(&models.Category{}).Where("id = ?", oldCategory).
+					Update("count", gorm.Expr("count - 1")).Error; err != nil {
+					return err
+				}
+				return tx.Model(&models.Category{}).Where("id = ?", input.Category).
+					Update("count", gorm.Expr("count + 1")).Error
+			}
+			return nil
+		})
+		if err != nil {
 			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 			return
 		}
@@ -234,7 +257,14 @@ func DeleteExpense(c *gin.Context) {
 		return
 	}
 
-	if err := models.DB.Delete(&expense).Error; err != nil {
+	err = models.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Delete(&expense).Error; err != nil {
+			return err
+		}
+		return tx.Model(&models.Category{}).Where("id = ?", expense.Category).
+			Update("count", gorm.Expr("count - 1")).Error
+	})
+	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}

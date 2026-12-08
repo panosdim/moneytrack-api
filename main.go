@@ -13,8 +13,8 @@ import (
 
 func main() {
 
-	if err := godotenv.Load(".env.local"); err != nil {
-		log.Println("Info: .env.local not found, using system environment variables")
+	if err := godotenv.Load(); err != nil {
+		log.Println("Info: .env not found, using system environment variables")
 	}
 
 	models.ConnectDataBase()

@@ -24,12 +24,13 @@ The API will be available at `http://localhost:8080`
 
 The application uses the following environment variables (defined in `.env`):
 
--   `DB_HOST`: Database host (default: mysql-db)
--   `DB_DRIVER`: Database driver (default: mysql)
+-   `DB_HOST`: Database host (default: postgres)
+-   `DB_DRIVER`: Database driver (default: postgres)
 -   `DB_USER`: Database user (default: root)
 -   `DB_PASSWORD`: Database password
 -   `DB_NAME`: Database name (default: moneytrack)
--   `DB_PORT`: Database port (default: 3306)
+-   `DB_PORT`: Database port (default: 5432)
+-   `DB_SSLMODE`: PostgreSQL SSL mode (default: disable)
 -   `API_SECRET`: JWT secret key
 -   `TOKEN_HOUR_LIFESPAN`: JWT token lifespan in hours
 -   `PORT`: Application port (default: 8080)
@@ -39,7 +40,7 @@ The application uses the following environment variables (defined in `.env`):
 If you prefer to run without Docker:
 
 1. Install Go 1.23+
-2. Install MySQL
+2. Install PostgreSQL
 3. Update `.env` file with your database settings
 4. Run: `go run main.go`
 

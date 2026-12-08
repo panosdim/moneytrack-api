@@ -4,8 +4,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -15,10 +17,10 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	_ "github.com/go-sql-driver/mysql"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/joho/godotenv"
 	"golang.org/x/crypto/bcrypt"
-	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
 	"moneytrack-api/models"
@@ -62,7 +64,7 @@ func setupTestDB(t *testing.T) {
 
 	setTokenEnv(t)
 	if os.Getenv("DB_DRIVER") == "" {
-		if err := os.Setenv("DB_DRIVER", "mysql"); err != nil {
+		if err := os.Setenv("DB_DRIVER", "postgres"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -72,12 +74,12 @@ func setupTestDB(t *testing.T) {
 		}
 	}
 	if os.Getenv("DB_PORT") == "" {
-		if err := os.Setenv("DB_PORT", "3306"); err != nil {
+		if err := os.Setenv("DB_PORT", "5432"); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if os.Getenv("DB_USER") == "" || os.Getenv("DB_PASSWORD") == "" {
-		t.Skip("MySQL tests skipped: set DB_USER and DB_PASSWORD environment variables")
+		t.Skip("PostgreSQL tests skipped: set DB_USER and DB_PASSWORD environment variables")
 	}
 	if err := os.Setenv("DB_NAME", "moneytrack_api_test"); err != nil {
 		t.Fatal(err)
@@ -89,22 +91,30 @@ func setupTestDB(t *testing.T) {
 	password := os.Getenv("DB_PASSWORD")
 	dbName := os.Getenv("DB_NAME")
 
-	rootDSN := fmt.Sprintf("%s:%s@tcp(%s:%s)/?charset=utf8mb4&parseTime=True&loc=Local", user, password, host, port)
-	sqlDB, err := sql.Open("mysql", rootDSN)
+	pgDSN := func(name string) string {
+		return (&url.URL{
+			Scheme:   "postgres",
+			User:     url.UserPassword(user, password),
+			Host:     net.JoinHostPort(host, port),
+			Path:     name,
+			RawQuery: "sslmode=disable",
+		}).String()
+	}
+
+	sqlDB, err := sql.Open("pgx", pgDSN("postgres"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer sqlDB.Close()
 
-	if _, err := sqlDB.Exec("DROP DATABASE IF EXISTS `" + dbName + "`"); err != nil {
+	if _, err := sqlDB.Exec(`DROP DATABASE IF EXISTS "` + dbName + `" WITH (FORCE)`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sqlDB.Exec("CREATE DATABASE `" + dbName + "`"); err != nil {
+	if _, err := sqlDB.Exec(`CREATE DATABASE "` + dbName + `"`); err != nil {
 		t.Fatal(err)
 	}
 
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local", user, password, host, port, dbName)
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
+	db, err := gorm.Open(postgres.Open(pgDSN(dbName)), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
